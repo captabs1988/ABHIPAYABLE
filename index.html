@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8">
+<title>Shift pay tracker</title>
+<meta name="claude:search" content="A shift and pay tracker for people who work at several venues. Add a shift with start, finish, break and rate and it works out hours and pay. Shows a bar for each month, totals by venue, and copies rows for a spreadsheet. A passcode locks and encrypts the shifts on the device. Bold blue header, white panels. Also a timesheet, wage calculator or hours log.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#10131c,#eef1fb);--mut:light-dark(#566,#a5aec6);--zone:light-dark(#eef2ff,#151b30);--line:light-dark(#ccd3e8,#2c3553);--blue:light-dark(#1240e0,#86a2ff);--strip:light-dark(#1240e0,#16308f);--hot:light-dark(#c2410c,#ff9d66)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.1;margin:0}h2{font-size:22px}
+.w{max-width:1160px;margin:auto;padding:0 max(16px,3vw)}
+button,input,select{font:inherit;color:inherit;min-height:44px;border-radius:6px;border:1px solid var(--line);background:var(--bg);padding:8px 12px}
+button{cursor:pointer;font-weight:500}button:hover{border-color:var(--blue)}.go{background:var(--strip);color:#fff;border-color:transparent}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}p{margin:0}.mut{color:var(--mut);font-size:14px}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#lock{min-height:100vh;min-height:100dvh;background:var(--strip);color:#fff;display:grid;place-items:center;padding:16px}
+#lock form{align-self:center;background:none;padding:0;width:100%;max-width:340px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+#lock h1{font-size:36px}#lock input{width:100%;min-height:56px;font-size:24px;letter-spacing:.2em;color:var(--ink)}#lock .go{background:#fff;color:#1240e0;min-height:52px}#lock .plain{background:transparent;color:#fff;border-color:#ffffff80}#lm{min-height:3em}
+</style>
+<div id="lock"><form id="lf">
+ <h1 id="lh">Shift pay tracker</h1><p id="lp"></p>
+ <label id="l1">Passcode<input id="pc" type="password" inputmode="numeric" autocomplete="current-password" required minlength="6"></label>
+ <label id="l2" hidden>Type it again<input id="pc2" type="password" inputmode="numeric" autocomplete="new-password"></label>
+ <button class="go" id="lgo">Unlock</button><p id="lm" role="alert"></p>
+ <button type="button" class="plain" id="forgot" hidden>Forgot passcode</button>
+ <div id="wipe" hidden><p>Your shifts can't be opened without the passcode. You can erase this device and load a backup.</p><p style="display:flex;gap:8px;margin-top:10px"><button type="button" class="plain" id="wy">Erase and start again</button><button type="button" class="plain" id="wn">Go back</button></p></div>
+</form></div>
+<div id="app" hidden>
+<style>
+header{background:var(--strip);color:#fff;padding:22px 0 26px}header .w{display:grid;gap:18px}
+.nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.nav h1{font-size:20px;margin-right:auto}
+@media(max-width:560px){.nav h1{flex-basis:100%}#mon{flex:1}}.nav button{background:transparent;color:#fff;border-color:#ffffff80;min-width:44px}#mon{min-width:9.5em;text-align:center;font-weight:600}
+.key{display:flex;flex-wrap:wrap;gap:8px 40px;align-items:end}.key .big{font-size:clamp(44px,9vw,72px);font-variant-numeric:tabular-nums}.key b{display:block;font:600 24px "Space Grotesk",Inter,sans-serif}
+.bars{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:clamp(3px,1vw,10px);height:170px}
+.bars button{all:unset;cursor:pointer;display:flex;flex-direction:column;justify-content:end;text-align:center;font-size:13px;height:100%}
+.bars button:focus-visible{outline:3px solid #fff}.bars i{display:block;background:#ffffff70;border-radius:3px 3px 0 0;min-height:2px}.bars i.pl{background:none;border:1px dashed #ffffffb0;border-bottom:0;min-height:0}.bars [aria-pressed=true] i:not(.pl){background:#fff}.bars [aria-pressed=true] span{font-weight:600;text-decoration:underline;text-underline-offset:4px}
+.bars em{font-style:normal;font-size:13px}@media(max-width:640px){.bars em{display:none}}
+</style>
+<header><div class="w">
+ <div class="nav"><h1>Shift pay tracker</h1><button id="prev" aria-label="Previous month">&larr;</button><span id="mon" aria-live="polite"></span><button id="next" aria-label="Next month">&rarr;</button><button id="lk">Lock</button></div>
+ <div class="key"><div><span id="lab">Pay before tax</span><div class="big" id="pay"></div></div><div><span>Hours</span><b id="hrs"></b></div><div><span>Shifts</span><b id="cnt"></b></div><div id="plw"><span>Still planned</span><b id="pln"></b></div></div>
+ <div class="bars" id="bars" role="group" aria-label="Pay by month"></div>
+</div></header>
+<style>
+#demo{background:var(--zone);padding:12px 0}#demo .w{display:flex;gap:10px;flex-wrap:wrap;align-items:center}#demo p{margin-right:auto}
+main.w{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:32px;padding-block:28px 48px}@media(max-width:820px){main.w{grid-template-columns:minmax(0,1fr)}}
+form{background:var(--zone);border-radius:10px;padding:18px;display:grid;grid-template-columns:1fr 1fr;gap:12px;align-self:start}form h2,form .f{grid-column:1/-1}
+label{display:grid;gap:4px;font-size:14px;font-weight:500}label input,label select{width:100%;font-size:16px;font-weight:400}
+#out{font:600 26px "Space Grotesk",Inter,sans-serif}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row .go{flex:1}
+</style>
+<div id="demo" hidden><div class="w"><p><b>These are sample shifts.</b> Load your own file or start fresh.</p><button id="load1" class="go">Load my file</button><button id="fresh">Start empty</button></div></div>
+<main class="w">
+<form id="form" autocomplete="off">
+ <h2 id="ft">Add a shift</h2>
+ <label class="f">Venue<input id="venue" list="vl" required placeholder="Pick or type a venue"></label><datalist id="vl"></datalist>
+ <label class="f">Role<input id="role" list="rl" placeholder="Optional"></label><datalist id="rl"></datalist>
+ <label class="f">Date<input id="date" type="date" required></label>
+ <label>Start<input id="start" type="time" required></label><label>Finish<input id="finish" type="time" required></label>
+ <label>Unpaid break (min)<input id="brk" type="number" min="0" max="600" step="1" inputmode="numeric" value="0"></label><label>Rate (£ per hour)<input id="rate" type="number" min="0" step="0.01" inputmode="decimal" required></label>
+ <label class="f">Status<select id="status"><option value="Logged">Logged: I worked it</option><option value="Estimated">Estimated: check the times</option><option value="Planned">Planned: not counted yet</option></select></label>
+ <label class="f">Note<input id="note" placeholder="Optional"></label>
+ <div class="f" aria-live="polite"><div id="out"></div><p class="mut" id="why"></p></div>
+ <div class="f row"><button class="go" id="save">Save shift</button><button type="button" id="cancel" hidden>Cancel</button></div>
+</form>
+<style>
+.head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}.head h2{margin-right:auto}
+#list{list-style:none;margin:0;padding:0}#list li{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:4px 14px;padding:12px 0;border-top:1px solid var(--line);align-items:center}
+.d{text-align:center;line-height:1.15}.d b{display:block;font:600 24px "Space Grotesk",Inter,sans-serif}.amt{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}.amt span{display:block;font-weight:400;font-size:14px;color:var(--mut)}
+.act{grid-column:2/-1;display:flex;gap:6px;flex-wrap:wrap}.act button{font-size:14px;padding:4px 12px}@media(max-width:480px){.act{grid-column:1/-1}.act button{flex:1;padding:4px 6px}}.tag{color:var(--hot);font-size:14px;font-weight:600}.Planned .amt{color:var(--mut)}
+.v{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) auto;gap:12px;align-items:center;padding:7px 0;font-size:15px}.v i{display:block;height:16px;background:var(--blue);border-radius:2px}.v b{font-variant-numeric:tabular-nums}
+section+section{margin-top:36px}#toast{position:fixed;inset:auto 16px 16px;margin:auto;max-width:440px;background:var(--ink);color:var(--bg);border-radius:8px;padding:10px 14px;display:flex;gap:12px;align-items:center;justify-content:space-between}#toast button{flex:none;background:transparent;color:inherit;border-color:currentColor}
+</style>
+<div>
+ <section><div class="head"><h2 id="lt"></h2><input id="q" type="search" aria-label="Search shifts" placeholder="Search all shifts"><button id="copy">Copy for sheet</button></div><ul id="list"></ul><button id="more" hidden>Show more</button></section>
+ <section><h2 id="vt"></h2><div id="ven" style="margin-top:8px"></div></section>
+ <section><h2>Your data</h2><p class="mut" style="margin:6px 0 12px">Shifts are encrypted and saved only in this browser. The app locks after 5 minutes without use. Backups are locked too, so they need the passcode they were saved with.</p><div class="row"><button id="back">Save backup</button><button id="load2">Load backup</button><button id="cpj">Copy backup text</button><button id="chg">Change passcode</button></div><input id="file" type="file" accept=".json,application/json" hidden></section>
+</div></main></div>
+<div id="toast" role="status" hidden><span id="tm"></span><button id="undo">Undo</button></div>
+<script>
+{
+// ---------- Small helpers ----------
+const $=i=>document.getElementById(i),KEY='shiftpay.v1',MN='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const gbp=n=>'£'+n.toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});
+const p2=n=>String(n).padStart(2,'0'),ymd=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
+const day=s=>new Date(s+'T12:00'),hm=m=>Math.floor(m/60)+'h '+p2(m%60)+'m',tm=t=>+t.slice(0,2)*60+ +t.slice(3);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}},put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
+// ---------- Hours and pay ----------
+const span=s=>{const a=tm(s.start),b=tm(s.finish);return b>a?b-a:b-a+1440}; // finish before start = next day
+const mins=s=>Math.max(0,span(s)-(s.brk||0));
+const pay=s=>Math.round(mins(s)*s.rate/60*100+1e-6)/100;
+const sum=(a,f)=>a.reduce((t,s)=>t+f(s),0),real=a=>a.filter(s=>s.status!=='Planned');
+// ---------- Check every shift that is loaded ----------
+const clean=a=>{if(!Array.isArray(a))throw 0;return a.map(s=>{
+ if(!/^\d{4}-\d\d-\d\d$/.test(s.date)||isNaN(day(s.date))||!/^([01]\d|2[0-3]):[0-5]\d$/.test(s.start)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(s.finish)||!(+s.rate>=0))throw 0;
+ return{id:uid(),date:s.date,start:s.start,finish:s.finish,brk:Math.max(0,+s.brk||0),rate:+s.rate,venue:String(s.venue||'No venue'),role:String(s.role||''),status:['Logged','Estimated','Planned'].includes(s.status)?s.status:'Logged',note:String(s.note||'')}})};
+const sample=()=>{const t=new Date(),o=[];[[0,1,'City Arena','Bar supervisor','10:00','18:30',30,15.5],[0,3,'Riverside Stadium','Team leader','11:30','20:15',30,17],[0,6,'City Arena','Bar supervisor','18:00','02:00',30,15.5],[1,4,'Riverside Stadium','Team leader','09:00','19:00',30,17],[1,12,'Park Racecourse','Waiter','08:45','19:30',0,14.5],[2,9,'City Arena','Bar supervisor','12:00','22:00',30,15.5]].forEach(([m,d,venue,role,start,finish,brk,rate])=>{const x=new Date(t.getFullYear(),t.getMonth()-m,d);o.push({id:uid(),date:ymd(x),venue,role,start,finish,brk,rate,status:x>t?'Planned':'Logged',note:''})});return o};
+// ---------- Passcode lock: the passcode is never saved, only used to encrypt ----------
+const VK='shiftpay.vault',ITER=600000,sub=self.crypto?.subtle,enc=new TextEncoder(),dec=new TextDecoder();
+const b64=u=>{let t='';new Uint8Array(u).forEach(c=>t+=String.fromCharCode(c));return btoa(t)},un=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+const derive=async(pc,salt,it)=>sub.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:it},await sub.importKey('raw',enc.encode(pc),'PBKDF2',false,['deriveKey']),{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+const seal=async(k,o)=>{const iv=crypto.getRandomValues(new Uint8Array(12));return{app:'shift-pay-tracker',v:1,it:k.it,salt:b64(k.salt),iv:b64(iv),ct:b64(await sub.encrypt({name:'AES-GCM',iv},k.key,enc.encode(JSON.stringify(o))))}};
+const unseal=async(v,pc)=>{const salt=un(v.salt),it=Math.min(+v.it||ITER,5e6),key=await derive(pc,salt,it);return{k:{key,salt,it},o:JSON.parse(dec.decode(await sub.decrypt({name:'AES-GCM',iv:un(v.iv)},key,un(v.ct))))}}; // a wrong passcode throws here
+const newKey=async pc=>{const salt=crypto.getRandomValues(new Uint8Array(16));return{key:await derive(pc,salt,ITER),salt,it:ITER}};
+let K=null,code='',draft=null,queue=Promise.resolve(true),last=Date.now();
+const persist=()=>{const k=K,o={data:demo?null:data,draft};return queue=queue.then(async()=>k?put(VK,await seal(k,o)):false).catch(()=>false)};
+// ---------- State ----------
+let demo=false,data=[],cur=ymd(new Date()).slice(0,7),edit=null,old=null,lim=40,timer;
+const sorted=()=>[...data].sort((a,b)=>(b.date+b.start).localeCompare(a.date+a.start));
+const say=(m,u)=>{$('tm').textContent=m;$('undo').hidden=!u;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,8000)};
+const commit=async(d,m)=>{old={data,demo};data=d;demo=false;draw();const ok=await persist();if(K)say(ok?m:m+' This browser is blocking storage, so save a backup now.',true)};
+const move=n=>{const[y,m]=cur.split('-');cur=ymd(new Date(+y,m-1+n,1)).slice(0,7);lim=40;draw()};
+const shown=()=>{const q=$('q').value.trim().toLowerCase();return sorted().filter(s=>q?(s.venue+' '+s.role+' '+s.note+' '+s.status+' '+s.date).toLowerCase().includes(q):s.date.startsWith(cur))};
+// ---------- Draw the page ----------
+function draw(){
+ const y=cur.slice(0,4),name=MN[cur.slice(5)-1]+' '+y,all=data.filter(s=>s.date.startsWith(cur)),r=real(all),pl=all.filter(s=>s.status==='Planned');
+ $('demo').hidden=!demo;$('mon').textContent=name;$('pay').textContent=gbp(sum(r,pay));$('hrs').textContent=hm(sum(r,mins));$('cnt').textContent=r.length;$('plw').hidden=!pl.length;$('pln').textContent=gbp(sum(pl,pay));
+ const ms=MN.map((n,i)=>{const k=y+'-'+p2(i+1),a=data.filter(s=>s.date.startsWith(k)),v=sum(real(a),pay);return{n,k,v,p:sum(a,pay)-v}}),top=Math.max(1,...ms.map(m=>m.v+m.p));
+ $('bars').innerHTML=ms.map(m=>`<button data-k="${m.k}" aria-pressed="${m.k===cur}" aria-label="${m.n}, ${gbp(m.v)}"><em>${m.v?'£'+Math.round(m.v).toLocaleString('en-GB'):''}</em><i class="pl" style="height:${m.p/top*70}%${m.p>0.005?'':';border:0'}"></i><i style="height:${m.v/top*70}%"></i><span>${m.n}</span></button>`).join('');
+ const q=$('q').value.trim(),ls=shown();$('lt').textContent=q?ls.length+' found':'Shifts in '+name;
+ $('list').innerHTML=ls.slice(0,lim).map(s=>`<li class="${s.status}"><div class="d">${day(s.date).toLocaleDateString('en-GB',{weekday:'short'})}<b>${+s.date.slice(8)}</b>${q?MN[s.date.slice(5,7)-1]:''}</div><div><b>${esc(s.venue)}</b> ${s.status==='Logged'?'':`<span class="tag">${s.status}</span>`}<p class="mut">${s.start} to ${s.finish}${s.brk?', '+s.brk+' min break':''}${s.role?' · '+esc(s.role):''}</p>${s.note?`<p class="mut">${esc(s.note)}</p>`:''}</div><div class="amt">${gbp(pay(s))}<span>${hm(mins(s))}</span></div><div class="act">${s.status==='Logged'?'':`<button data-a="ok" data-i="${esc(s.id)}">Confirm</button>`}<button data-a="edit" data-i="${esc(s.id)}">Edit</button><button data-a="dup" data-i="${esc(s.id)}">Repeat</button><button data-a="del" data-i="${esc(s.id)}">Delete</button></div></li>`).join('')||`<li style="display:block"><p>${q?'Nothing matches that search.':'No shifts yet this month. Add one with the form.'}</p></li>`;
+ $('more').hidden=ls.length<=lim;
+ const g={};real(data.filter(s=>s.date.startsWith(y))).forEach(s=>{const o=g[s.venue]??={p:0,m:0};o.p+=pay(s);o.m+=mins(s)});const vs=Object.entries(g).sort((a,b)=>b[1].p-a[1].p);
+ $('vt').textContent='Pay by venue in '+y;$('ven').innerHTML=vs.map(([n,o])=>`<div class="v"><span>${esc(n)}<br><span class="mut">${hm(o.m)}</span></span><i style="width:${o.p/(vs[0][1].p||1)*100}%"></i><b>${gbp(o.p)}</b></div>`).join('')||'<p class="mut">Nothing logged this year yet.</p>';
+ const opts=k=>[...new Set(sorted().map(s=>s[k]).filter(Boolean))].map(v=>`<option value="${esc(v)}">`).join('');$('vl').innerHTML=opts('venue');$('rl').innerHTML=opts('role');
+}
+// ---------- Form ----------
+let dt;const F=['venue','role','date','start','finish','brk','rate','status','note'];
+const read=()=>Object.fromEntries(F.map(k=>[k,k==='brk'||k==='rate'?+$(k).value||0:$(k).value.trim()]));
+const fill=s=>F.forEach(k=>$(k).value=s[k]??'');
+const calc=()=>{const s=read();if(!s.start||!s.finish){$('out').textContent='£0.00';$('why').textContent='Add a start and finish to see the pay.';return}$('out').textContent=gbp(pay(s));$('why').textContent=hm(mins(s))+(tm(s.finish)<=tm(s.start)?', finishing the next day':'')};
+const blank=()=>{edit=null;fill({date:ymd(new Date()),brk:0,status:'Logged'});$('ft').textContent='Add a shift';$('save').textContent='Save shift';$('cancel').hidden=true;draft=null;calc()};
+const open=(s,e)=>{edit=e?s.id:null;fill(s);$('ft').textContent=e?'Edit shift':'Repeat this shift';$('save').textContent=e?'Save changes':'Save shift';$('cancel').hidden=false;calc();$('form').scrollIntoView({block:'start'});$(e?'start':'date').focus({preventScroll:true})};
+$('form').addEventListener('input',e=>{
+ if(e.target.id==='venue'){const l=sorted().find(s=>s.venue.toLowerCase()===$('venue').value.trim().toLowerCase());if(l&&!edit){$('rate').value=l.rate;$('role').value=l.role;$('brk').value=l.brk}} // remembers the last rate
+ if(e.target.id==='date'&&!edit&&$('date').value)$('status').value=$('date').value>ymd(new Date())?'Planned':'Logged';
+ calc();draft={f:read(),edit};clearTimeout(dt);dt=setTimeout(()=>K&&persist(),400)});
+$('form').addEventListener('submit',e=>{e.preventDefault();const s=read(),keep=demo?[]:data;
+ if(mins(s)<=0)return say('The break is longer than the shift. Check the times.');
+ const clash=!edit&&keep.some(x=>x.date===s.date&&x.start===s.start&&x.venue===s.venue);if(clash)return say('That shift is already saved. Edit it in the list.');
+ cur=s.date.slice(0,7);$('q').value='';const id=edit;blank();commit(id?keep.map(x=>x.id===id?{...s,id}:x):[...keep,{...s,id:uid()}],id?'Shift updated.':'Shift saved.')});
+$('cancel').onclick=blank;
+// ---------- Buttons ----------
+$('prev').onclick=()=>move(-1);$('next').onclick=()=>move(1);$('q').oninput=()=>{lim=40;draw()};$('more').onclick=()=>{lim+=40;draw()};
+$('bars').onclick=e=>{const b=e.target.closest('button');if(b){cur=b.dataset.k;lim=40;draw();$('bars').querySelector(`[data-k="${cur}"]`).focus()}};
+$('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;const s=data.find(x=>x.id===b.dataset.i),a=b.dataset.a;if(!s)return;
+ if(a==='edit'){if(demo)return say('Load your file or start empty first.');open(s,true)}
+ if(a==='dup')open({...s,date:ymd(new Date()),status:'Logged',note:''},false);
+ if(a==='ok')commit(data.map(x=>x.id===s.id?{...x,status:'Logged'}:x),'Shift confirmed.');
+ if(a==='del'){if(edit===s.id)blank();commit(data.filter(x=>x.id!==s.id),'Shift deleted.')}};
+$('undo').onclick=()=>{if(!old)return;data=old.data;demo=old.demo;old=null;persist();$('toast').hidden=true;draw()};
+$('fresh').onclick=()=>{commit([],'Ready. Add your first shift.');$('venue').focus()};
+const clip=async(t,m)=>{try{await navigator.clipboard.writeText(t);say(m)}catch{say('Copy was blocked by the browser. Try again.')}};
+const cell=v=>{v=String(v).replace(/[\t\r\n]+/g,' ');return/^[=+@-]/.test(v)?"'"+v:v};
+$('copy').onclick=()=>{const r=shown().reverse();if(!r.length)return say('No shifts to copy.');
+ clip(r.map(s=>{const d=day(s.date),n=new Date(d);if(tm(s.finish)<=tm(s.start))n.setDate(n.getDate()+1);const m=mins(s);return[s.date,MN[d.getMonth()],d.toLocaleDateString('en-GB',{weekday:'short'}),s.venue,s.role,s.date+' '+s.start,ymd(n)+' '+s.finish,s.brk,Math.floor(m/60)+':'+p2(m%60)+':00',s.rate,pay(s),s.status,s.note].map(cell).join('\t')}).join('\n'),r.length+' rows copied. Paste into column A.')};
+const json=async()=>JSON.stringify(await seal(K,{data:sorted().reverse(),draft:null}));
+$('cpj').onclick=async()=>clip(await json(),'Backup text copied. Paste it into a note or a .json file.');
+let dl=null;if(self.claude?.use)claude.use('downloads').then(d=>dl=d).catch(()=>{});
+$('back').onclick=async()=>{const body=await json(),name='shift-backup-'+ymd(new Date())+'.json';
+ if(self.claude?.use){if(!dl)return say('Saving files is off here. Use Copy backup text.');try{await dl.save({filename:name,data:body});say('Backup saved.')}catch{say('Backup was not saved.')}return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([body],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);say('Backup sent to your downloads.')};
+$('load1').onclick=$('load2').onclick=()=>$('file').click();
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{let j=JSON.parse(await f.text());if(j.ct)try{j=(await unseal(j,code)).o.data}catch{return say('That backup has a different passcode. Change your passcode to match it, then load it again.')}const d=clean(j.shifts??j);if(!K)return;blank();$('q').value='';commit(d,d.length+' shifts loaded. They replaced what was here.')}catch{say('That file is not a shift backup. Nothing was changed.')}};
+// ---------- Lock screen ----------
+let mode='open',bad=0,until=0;
+const screen=(m,t='')=>{mode=m;$('lock').hidden=false;$('app').hidden=true;$('toast').hidden=true;$('lf').reset();$('wipe').hidden=true;const set=m!=='open';
+ $('l2').hidden=!set;$('pc2').required=set;$('pc').autocomplete=set?'new-password':'current-password';$('forgot').hidden=set&&m!=='change';$('forgot').textContent=m==='change'?'Cancel':'Forgot passcode';
+ $('lp').textContent=m==='open'?'Enter your passcode to see your shifts.':m==='change'?'Choose a new passcode.':'Choose a passcode of 6 or more characters. Keep it safe, because it cannot be reset.';
+ $('lgo').textContent=set?'Set passcode':'Unlock';$('lgo').disabled=!sub;$('lm').textContent=sub?t:'This browser cannot lock data here. Open the page on its https address.';$('pc').focus()};
+const enter=()=>{last=Date.now();$('lf').reset();$('lm').textContent='';$('lock').hidden=true;$('app').hidden=false;draw()};
+const lock=async t=>{clearTimeout(dt);if(K)await persist();K=null;code='';old=null;data=[];demo=false;$('q').value='';blank();draw();screen('open',t)};
+const boot=()=>screen(get(VK)?'open':'new');
+$('lf').addEventListener('submit',async e=>{e.preventDefault();const pc=$('pc').value,wait=Math.ceil((until-Date.now())/1000);
+ if(wait>0)return void($('lm').textContent='Too many tries. Wait '+wait+' seconds.');
+ if(mode!=='open'&&pc!==$('pc2').value)return void($('lm').textContent='Those two do not match. Type them again.');
+ $('lgo').disabled=true;$('lm').textContent='Checking...';
+ try{
+  if(mode==='open'){const v=get(VK);if(!v)return boot();const u=await unseal(v,pc);K=u.k;code=pc;bad=0;demo=!u.o.data;data=demo?sample():u.o.data;blank();draft=u.o.draft;
+   if(draft?.f){fill(draft.f);if(draft.edit&&data.some(x=>x.id===draft.edit)){edit=draft.edit;$('ft').textContent='Edit shift';$('save').textContent='Save changes';$('cancel').hidden=false}calc()}enter()}
+  else{const was=mode,k=await newKey(pc);K=k;code=pc;if(was==='new'){const plain=get(KEY);demo=!plain;data=plain||sample();blank()} // picks up shifts saved before the lock existed
+   const ok=await persist();if(ok)try{localStorage.removeItem(KEY);localStorage.removeItem(KEY+'.draft')}catch{}enter();say(ok?'Passcode set.':'This browser is blocking storage, so save a backup before you close the page.')}
+ }catch{if(++bad>=5)until=Date.now()+30000*2**Math.min(bad-5,5);$('pc').value='';$('lm').textContent=bad>=5?'Too many tries. Wait before trying again.':'Wrong passcode. Try again.';$('pc').focus()}
+ finally{$('lgo').disabled=false}});
+$('forgot').onclick=()=>{if(mode==='change')return enter();$('wipe').hidden=false};$('wn').onclick=()=>$('wipe').hidden=true;
+$('wy').onclick=()=>{try{localStorage.removeItem(VK)}catch{}boot()};
+$('lk').onclick=()=>lock();$('chg').onclick=()=>screen('change');
+for(const n of['pointerdown','keydown','input'])addEventListener(n,()=>{if(!K||Date.now()-last<3e5)last=Date.now()},true);
+const idle=()=>{if(K&&Date.now()-last>=3e5)lock('Locked after 5 minutes.')};setInterval(idle,5000);document.addEventListener('visibilitychange',idle);
+addEventListener('storage',e=>{if(e.key===VK&&K){K=null;lock('Your shifts changed in another tab. Unlock to see the latest.')}});
+boot();
+}
+</script></body></html>

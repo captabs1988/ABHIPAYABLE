@@ -1,0 +1,4 @@
+# Keep private pay data off GitHub
+my-shifts*.json
+shift-backup*.json
+*.xlsx
