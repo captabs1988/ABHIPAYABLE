@@ -15,6 +15,7 @@ A simple page for logging shifts and working out hours and pay. It is one file, 
 **1. Year tracker** shows 2025, 2026 and 2027, month by month.
 - Red columns are liabilities. Green columns are assets. Balance = red minus green.
 - Slanted numbers fill in by themselves from your shifts. Type over one to change it, or clear it to go back.
+- **Paste my year sheet from Excel** reads the YEAR sheet with its Liabilities and Assets columns, and fills in every month.
 - Tick **Final** when a month is finished. Until then its work done is not counted in the balance.
 
 **2. Past shifts** lists every shift. Filter by year, month, venue or status.

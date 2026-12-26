@@ -49,12 +49,17 @@ header{background:var(--strip);color:#fff;padding:18px 0 0}.top{display:flex;gap
 #yt{border-collapse:separate;border-spacing:0;width:100%;min-width:860px;font-variant-numeric:tabular-nums}#yt th,#yt td{padding:3px;text-align:right;border-bottom:1px solid var(--line)}#yt thead th{padding:8px 6px;font-size:14px;line-height:1.25;vertical-align:bottom}#yt .grp th{text-align:center;font-size:16px}
 #yt tbody th,#yt tfoot th,#yt thead tr:last-child th:first-child{position:sticky;left:0;background:var(--bg);text-align:left;padding-left:4px;z-index:1}#yt input[type=text]{width:100%;min-width:88px;text-align:right;border-color:transparent;background:transparent;padding:6px 8px}#yt input[type=text]:hover,#yt input[type=text]:focus{background:var(--bg);border-color:var(--line)}#yt input::placeholder{color:var(--ink);opacity:.78;font-style:italic}
 #yt .off input{text-decoration:line-through;opacity:.75}#yt input[type=checkbox]{width:24px;min-height:24px;height:24px;margin:10px;accent-color:var(--strip)}#yt td:nth-last-child(2),#yt th:nth-last-child(2){text-align:center}#yt tfoot td,#yt tfoot th{font-weight:600;padding:12px 8px 12px 4px;border-bottom:0}#yt tbody td:last-child{font-weight:600;padding-right:8px}.neg{color:var(--hot)}
-.swipe{margin-bottom:6px}@media(min-width:900px){.swipe{display:none}}.set{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0}.set label{flex:1 1 200px;max-width:300px}#hint:empty{display:none}#hint{margin-top:12px;border:2px solid var(--hot);border-radius:10px;padding:10px 14px}
+#yp{margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:0 16px}#yp[open]{padding-bottom:16px}#yp summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}#yp ol{margin:0 0 12px;padding-left:22px}#yo p{margin-top:12px}.swipe{margin-bottom:6px}@media(min-width:900px){.swipe{display:none}}.set{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0}.set label{flex:1 1 200px;max-width:300px}#hint:empty{display:none}#hint{margin-top:12px;border:2px solid var(--hot);border-radius:10px;padding:10px 14px}
 </style>
 <main id="p1" class="w pane" role="tabpanel" aria-labelledby="t1">
  <div class="seg" id="years"></div>
  <div class="sum"><div class="red">Liabilities<b id="sl"></b></div><span>&minus;</span><div class="grn">Assets<b id="sa"></b></div><span class="eq">=</span><div class="bal"><span id="sbl"></span><b id="sb"></b></div></div>
  <p id="hint"></p>
+ <details id="yp"><summary>Paste my year sheet from Excel</summary>
+  <ol><li>In your sheet, select everything from <b>YEAR 2025</b> to the last total, then copy.</li><li>Paste it in the box.</li><li>Check the balances, then press <b>Save</b>.</li></ol>
+  <label for="ysv">Paste here</label><textarea id="ysv" spellcheck="false" placeholder="YEAR 2025 ... Liabilities ... Assets"></textarea>
+  <div id="yo" role="status"></div><div class="row" style="margin-top:10px"><button id="ysave" class="go" hidden>Save these figures</button><button id="yclr">Clear</button></div>
+ </details>
  <div class="keybox"><h2>Key</h2><div class="kg">
   <p><span class="chip red">Red</span><span>Liabilities. These push the balance <b>up</b>.</span></p>
   <p><span class="chip grn">Green</span><span>Assets. These push the balance <b>down</b>.</span></p>
@@ -162,19 +167,19 @@ const COL=['rec','due','gap','work','paid','rcv'],isN=v=>typeof v==='number'&&is
 const cleanYears=o=>{const out={};for(const y in o){if(!/^20\d\d$/.test(y))continue;const a=o[y]||{},t={m:Array.from({length:12},(_,i)=>{const b=a.m?.[i]||{},c={};COL.forEach(k=>{if(isN(b[k]))c[k]=b[k]});if(b.fin===true)c.fin=true;return c})};if(isN(a.bf))t.bf=a.bf;if(isN(a.target))t.target=a.target;out[y]=t}return out};
 const yrs=()=>[...new Set(['2025','2026','2027',...Object.keys(years),...data.map(s=>s.date.slice(0,4))])].sort();
 function work(y,force){ // all the sums for one year
- const Y=years[y]||{},prev=String(y-1),auto=yrs().includes(prev)?work(prev).end:0,bf=isN(Y.bf)?Y.bf:auto;let run=bf,L=bf,A=0;const T={rec:0,due:0,gap:0,work:0,paid:0,rcv:0};
+ const Y=years[y]||{},prev=String(y-1),back=yrs().includes(prev)?work(prev):null,auto=back?back.end:0,at=back?back.tg:null,tg=isN(Y.target)?Y.target:at,bf=isN(Y.bf)?Y.bf:auto;let run=bf,L=bf,A=0;const T={rec:0,due:0,gap:0,work:0,paid:0,rcv:0};
  const m=MN.map((n,i)=>{const o=Y.m?.[i]||{},ss=real(data.filter(s=>s.date.startsWith(y+'-'+p2(i+1)))),aw=ss.length?r2(sum(ss,pay)):null,w=isN(o.work)?o.work:aw,fin=!!o.fin||force===i;
-  const ag=isN(Y.target)&&(w!==null||fin)?r2(Y.target-(w||0)):null,g=isN(o.gap)?o.gap:ag;
+  const ag=isN(tg)&&(w!==null||fin)?r2(tg-(w||0)):null,g=isN(o.gap)?o.gap:ag;
   const v={rec:o.rec||0,due:o.due||0,paid:o.paid||0,rcv:o.rcv||0,gap:fin?g||0:0,work:fin?w||0:0},l=v.rec+v.due+v.gap,a=v.work+v.paid+v.rcv;
   COL.forEach(k=>T[k]+=v[k]);L+=l;A+=a;run=r2(run+l-a);return{o,aw,ag,w,g,fin,run,any:w!==null||COL.some(k=>isN(o[k]))||fin}});
- return{bf,auto,m,T,L:r2(L),A:r2(A),end:run}}
+ return{bf,auto,at,tg,m,T,L:r2(L),A:r2(A),end:run}}
 const money=n=>(n<0?'\u2212\u2060':'')+gbp(Math.abs(n)),plain=n=>n.toFixed(2),MF='January February March April May June July August September October November December'.split(' ');
 const rows=()=>{const y=years[yr]||{};$('yb').innerHTML=MN.map((n,i)=>`<tr id="r${i}"><th>${n}</th>${COL.map((k,c)=>`<td class="${c<3?'red':'grn'}"><input type="text" inputmode="${k==='gap'?'text':'decimal'}" id="c${i}${k}" data-m="${i}" data-c="${k}" aria-label="${MF[i]} ${['received','rent payable','formula difference','work done','rent paid','recovery paid'][c]}" value="${isN(y.m?.[i]?.[k])?plain(y.m[i][k]):''}"></td>`).join('')}<td><input type="checkbox" id="f${i}" data-m="${i}" aria-label="${MF[i]} is final"></td><td id="b${i}"></td></tr>`).join('');$('ybf').value=isN(y.bf)?plain(y.bf):'';$('ytg').value=isN(y.target)?plain(y.target):''};
 const sums=()=>{const t=work(yr);
  $('years').innerHTML=yrs().map(y=>`<button data-y="${y}" aria-pressed="${y===yr}"><b>${y}</b><span class="mut">${money(work(y).end)}</span></button>`).join('');
  $('sl').textContent=money(t.L);$('sa').textContent=money(t.A);$('sb').textContent=money(t.end);$('sbl').textContent='Balance '+yr;
  t.m.forEach((m,i)=>{$('c'+i+'work').placeholder=m.aw===null?'':plain(m.aw);$('c'+i+'gap').placeholder=m.ag===null?'':plain(m.ag);for(const k of['work','gap'])$('c'+i+k).parentElement.classList.toggle('off',!m.fin&&(k==='work'?m.w:m.g)!==null);$('f'+i).checked=m.fin;const b=$('b'+i);b.textContent=m.any?money(m.run):'';b.className=m.run<0?'neg':''});
- $('ybf').placeholder=plain(t.auto);$('yf').innerHTML=`<tr><th>Total</th>${COL.map((k,c)=>`<td class="${c<3?'red':'grn'}">${money(t.T[k])}</td>`).join('')}<td></td><td class="${t.end<0?'neg':''}">${money(t.end)}</td></tr>`;
+ $('ybf').placeholder=plain(t.auto);$('ytg').placeholder=isN(t.at)?plain(t.at):'None';$('yf').innerHTML=`<tr><th>Total</th>${COL.map((k,c)=>`<td class="${c<3?'red':'grn'}">${money(t.T[k])}</td>`).join('')}<td></td><td class="${t.end<0?'neg':''}">${money(t.end)}</td></tr>`;
  const i=t.m.findIndex(m=>!m.fin&&m.w!==null);$('hint').textContent=i<0?'':`${MF[i]} is not final yet, so its work done (${gbp(t.m[i].w)}) is not counted. If you tick Final, the ${yr} balance becomes ${money(work(yr,i).end)}.`};
 const setY=f=>{if(demo){demo=false;data=[];years={};say('Sample numbers cleared. You are now using your own.');f();draw();persist();return}f();sums();clearTimeout(dt);dt=setTimeout(()=>K&&persist(),300)};
 const Yr=()=>{const Y=years[yr]={...(years[yr]||{})};Y.m=Array.from({length:12},(_,i)=>({...(Y.m?.[i]||{})}));return Y};
@@ -183,6 +188,34 @@ const put1=(o,k,v)=>{if(v===null)delete o[k];else o[k]=v};
 $('yb').onchange=e=>{const i=+e.target.dataset.m,k=e.target.dataset.c;if(!k)return setY(()=>{const o=Yr().m[i];if($('f'+i)===e.target&&e.target.checked)o.fin=true;else delete o.fin});const n=num(e.target);if(n===undefined){const v=years[yr]?.m?.[i]?.[k];e.target.value=isN(v)?plain(v):'';return}setY(()=>put1(Yr().m[i],k,n))};
 for(const[id,k]of[['ybf','bf'],['ytg','target']])$(id).onchange=e=>{const n=num(e.target);if(n===undefined){const v=years[yr]?.[k];e.target.value=isN(v)?plain(v):'';return}setY(()=>put1(Yr(),k,n))};
 $('years').onclick=e=>{const b=e.target.closest('button');if(b){yr=b.dataset.y;rows();sums();$('years').querySelector(`[data-y="${yr}"]`).focus()}};
+// ---------- Section 1b: paste the year sheet ----------
+const SEC=[[/recvd|received/i,'rec'],[/rent payable/i,'due'],[/difference/i,'gap'],[/work done|actual work/i,'work'],[/rent paid/i,'paid'],[/recovery/i,'rcv']];
+const val=t=>{t=String(t||'').replace(/\([^)]*[a-z][^)]*\)/gi,'').replace(/[£,\s]/g,'').replace(/^[−–]/,'-');return t!==''&&isFinite(t)?+t:null};
+const readY=text=>{const g=table2(text),out={};let H=-1;const st=[];
+ g.forEach((row,i)=>row.forEach((c,j)=>{const m=/^\s*year\s*(20\d\d)\s*$/i.exec(c);if(m){st.push({y:m[1],c:j,r:i});H=i}}));
+ st.forEach((b,n)=>{const end=st.filter(o=>o.r===b.r&&o.c>b.c).map(o=>o.c).sort((a,z)=>a-z)[0]??b.c+6,Y={m:Array.from({length:12},()=>({}))},now=[null,null];let said=null,cells=0;
+  for(let i=b.r+1;i<g.length;i++){const w=g[i];if(st.some(o=>o.c===b.c&&o.r===i))break;
+   [0,3].forEach((o,k)=>{const lab=w[b.c+o]||'',mon=w[b.c+o+1]||'',v=val(w[b.c+o+2]);
+    if(/total (liab|assets|balance)|otal liab|carry forward/i.test(lab))now[k]=null;else{const f=SEC.find(x=>x[0].test(lab));if(f)now[k]=f[1]}
+    if(/carry\s*f/i.test(mon)&&now[k]==='rec'&&v!==null){Y.bf=v;return}
+    const q=mix(mon);if(q>=0&&now[k]&&v!==null&&/^[a-z]{3,9}$/i.test(mon)){Y.m[q][now[k]]=v;cells++}});
+   const t=w.slice(b.c,end),p=t.findIndex(c=>/total balance/i.test(c));if(p>=0){const v=t.slice(p+1).map(val).find(x=>x!==null);if(v!==undefined)said=v}}
+  if(!cells)return;Y.m.forEach(m=>{if(isN(m.work)||isN(m.gap))m.fin=true});
+  // whole-number differences are rounded on screen, so work out the monthly target and use exact pennies
+  const both=Y.m.filter(m=>isN(m.work)&&isN(m.gap)),cnt={};both.forEach(m=>{const k=r2(m.work+m.gap);cnt[k]=(cnt[k]||0)+1});const top=Object.entries(cnt).sort((a,z)=>z[1]-a[1])[0];
+  if(top&&top[1]>=2&&both.filter(m=>Number.isInteger(m.gap)).length>=3)Y.target=+top[0];
+  Y.m.forEach((m,i)=>{const ss=demo?[]:real(data.filter(s=>s.date.startsWith(b.y+'-'+p2(i+1))));
+   if(isN(Y.target)&&isN(m.gap)&&isN(m.work)&&Math.abs(Y.target-m.work-m.gap)<=(Number.isInteger(m.gap)?.51:.06))delete m.gap; // matches the target, so it can fill in by itself
+   if(ss.length&&isN(m.work)&&Math.abs(sum(ss,pay)-m.work)<=.06)delete m.work}); // matches your shifts
+  out[b.y]={Y,said}});return out};
+const table2=t=>table(t.replace(/\r/g,''));let YP=null;
+const peek=()=>{const t=$('ysv').value,o=$('yo');YP=null;$('ysave').hidden=true;o.textContent='';if(!t.trim())return;const got=readY(t),ys=Object.keys(got);const add=x=>{const p=document.createElement('p');p.textContent=x;o.append(p)};
+ if(!ys.length)return add(t.includes('\t')?'I could not find a YEAR heading. Start your selection at the cell that says YEAR 2025.':'That does not look like it came from a sheet. Copy the cells in Excel, then paste here.');
+ YP=demo?{}:{...years};ys.forEach(y=>YP[y]=got[y].Y);const keep=[years,data,demo];years=YP;if(demo)data=[];
+ ys.forEach(y=>{const w=work(y);add(`${y}: liabilities ${money(w.L)}, assets ${money(w.A)}, balance ${money(w.end)}.`+(got[y].said===null?'':` Your sheet says ${money(got[y].said)}.`))});[years,data,demo]=keep;
+ if(ys.some(y=>years[y]?.m?.some(m=>Object.keys(m).length))&&!demo)add('This replaces the figures already saved for '+ys.join(' and ')+'.');$('ysave').hidden=false};
+$('ysv').oninput=peek;$('yclr').onclick=()=>{$('ysv').value='';peek();$('ysv').focus()};
+$('ysave').onclick=()=>{if(!YP)return;const n=YP;$('ysv').value='';peek();$('yp').open=false;commit(demo?[]:data,'Year figures saved. Your shifts were not changed.',n);scrollTo(0,0)};
 // ---------- Section 2: past shifts ----------
 const ST={Logged:'You worked it. Counted.',Estimated:'Worked, but check the times. Counted.',Planned:'Not worked yet. Not counted.'};
 const pick=(id,first,vals,lab=v=>v)=>{const v=$(id).value;$(id).innerHTML=`<option value="">${first}</option>`+vals.map(x=>`<option value="${esc(x)}">${esc(lab(x))}</option>`).join('');$(id).value=vals.includes(v)?v:''};
@@ -197,7 +230,7 @@ const list=()=>{const b=base(),ls=shown(),r=fst==='Planned'?ls:real(ls);
  const g={};r.forEach(s=>{const o=g[s.venue]??={p:0,m:0};o.p+=pay(s);o.m+=mins(s)});const vs=Object.entries(g).sort((a,b)=>b[1].p-a[1].p);
  $('ven').innerHTML=vs.map(([n,o])=>`<div class="v"><span>${esc(n)}<br><span class="mut">${hm(o.m)}</span></span><i style="width:${o.p/(vs[0][1].p||1)*100}%"></i><b>${gbp(o.p)}</b></div>`).join('')};
 function draw(){
- $('demo').hidden=!demo;rows();sums();
+ $('demo').hidden=!demo;rows();sums();if(!demo&&K&&!Object.values(years).some(y=>y.m?.some(m=>COL.some(k=>isN(m[k])))))$('yp').open=true;
  pick('fy','All years',[...new Set(data.map(s=>s.date.slice(0,4)))].sort().reverse());pick('fm','All months',MN.map((_,i)=>p2(i+1)),v=>MF[v-1]);pick('fv','All venues',[...new Set(data.map(s=>s.venue))].sort());list();
  const opts=k=>[...new Set(sorted().map(s=>s[k]).filter(Boolean))].map(v=>`<option value="${esc(v)}">`).join('');$('vl').innerHTML=opts('venue');$('rl').innerHTML=opts('role')}
 for(const i of['fy','fm','fv','q'])$(i).oninput=()=>{lim=40;list()};$('more').onclick=()=>{lim+=40;list()};
@@ -253,6 +286,7 @@ const parse=text=>{const t=table(text),out=[];let map=null,skip=0;
  const seen=new Set();out.forEach(x=>{if(x.p.length)return;const k=x.s.date+x.s.start;if(seen.has(k))x.p.push('repeated in your paste');seen.add(k);const h=(demo?[]:data).find(d=>d.date+d.start===k);if(h)x.dup=h.id});return{out,skip}};
 const tm2=h=>{const[a,b]=h.split(':');return+a*60+ +b};let P1=null;
 const preview=()=>{const t=$('tsv').value;P1=null;$('prev').innerHTML='';$('add').hidden=true;$('rpw').hidden=true;$('ps').textContent='';if(!t.trim())return;
+ if(/year\s*20\d\d/i.test(t)&&/liabilities/i.test(t)){$('ps').textContent='This is your year sheet. Paste it in the Year tracker tab instead.';return}
  const{out,skip}=parse(t),rep=$('rep').checked,bad=out.filter(x=>x.p.length),dup=out.filter(x=>x.dup&&!x.p.length),ok=out.filter(x=>!x.p.length&&(!x.dup||rep));P1=ok;
  if(!out.length){$('ps').textContent=t.includes('\t')?'I could not find any shifts. Include the heading row, with Start and Finish in it.':'That does not look like it came from a sheet. Copy the cells in Excel, then paste here.';return}
  $('rpw').hidden=!dup.length;$('ps').textContent=`${ok.length} ready`+(dup.length&&!rep?`, ${dup.length} already saved`:'')+(bad.length?`, ${bad.length} need fixing`:'')+(skip?`, ${skip} other rows skipped (totals or blanks)`:'')+'.';
@@ -285,7 +319,7 @@ const screen=(m,t='')=>{mode=m;$('lock').hidden=false;$('app').hidden=true;$('to
  $('lp').textContent=m==='open'?'Enter your passcode to see your shifts.':m==='change'?'Choose a new passcode.':'Choose a passcode of 6 or more characters. Keep it safe, because it cannot be reset.';
  $('lgo').textContent=set?'Set passcode':'Unlock';$('lgo').disabled=!sub;$('lm').textContent=sub?t:'This browser cannot lock data here. Open the page on its https address.';$('pc').focus()};
 const enter=()=>{last=Date.now();$('lf').reset();$('lm').textContent='';$('lock').hidden=true;$('app').hidden=false;draw()};
-const lock=async t=>{clearTimeout(dt);if(K)await persist();K=null;code='';old=null;data=[];years={};demo=false;fst='';for(const i of['q','fy','fm','fv','tsv'])$(i).value='';preview();blank();draw();screen('open',t)};
+const lock=async t=>{clearTimeout(dt);if(K)await persist();K=null;code='';old=null;data=[];years={};demo=false;fst='';for(const i of['q','fy','fm','fv','tsv','ysv'])$(i).value='';preview();peek();$('yp').open=false;blank();draw();screen('open',t)};
 const boot=()=>screen(get(VK)?'open':'new');
 $('lf').addEventListener('submit',async e=>{e.preventDefault();const pc=$('pc').value,wait=Math.ceil((until-Date.now())/1000);
  if(wait>0)return void($('lm').textContent='Too many tries. Wait '+wait+' seconds.');
